@@ -46,15 +46,47 @@ const sections = [
   },
 ];
 
+import { getActiveUser, setActiveUser } from "../lib/api";
+
 export default function ProfilePage() {
-  const [data, setData] = useState<Record<string, string | number | boolean>>({ ...mockProfile });
+  const activeUser = getActiveUser();
+  const [data, setData] = useState<Record<string, string | number | boolean>>(() => {
+    try {
+      const saved = localStorage.getItem("sahayak_citizen_profile");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {
+      name: activeUser.name,
+      age: 19,
+      gender: "Male",
+      state: activeUser.state,
+      district: activeUser.district,
+      pincode: "380015",
+      educationLevel: "Graduate",
+      isStudent: "Yes",
+      employmentStatus: "Student",
+      occupation: activeUser.occupation,
+      incomeRange: "1–2.5 LPA",
+      familySize: 4,
+      category: activeUser.category,
+      hasDisability: "No",
+    };
+  });
   const [saved, setSaved] = useState(false);
 
   const val = (key: string) => String(data[key] ?? "");
   const update = (key: string, value: string) => setData({ ...data, [key]: value });
 
   const handleSave = async () => {
-    await new Promise((r) => setTimeout(r, 600));
+    localStorage.setItem("sahayak_citizen_profile", JSON.stringify(data));
+    setActiveUser({
+      ...activeUser,
+      name: String(data.name || activeUser.name),
+      state: String(data.state || activeUser.state),
+      district: String(data.district || activeUser.district),
+      category: String(data.category || activeUser.category),
+      occupation: String(data.occupation || activeUser.occupation),
+    });
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };

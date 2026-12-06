@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles } from "lucide-react";
+import { Send, Sparkles, Brain, Loader2 } from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
+import { getBackendBaseUrl, getActiveUser } from "../lib/api";
 
 interface Message {
   id: number;
@@ -9,37 +10,19 @@ interface Message {
 }
 
 const suggestions = [
-  "Find schemes for me",
-  "Check my eligibility",
-  "What documents do I need?",
-  "Explain PM Vishwakarma Yojana",
-  "How do I track my application?",
-  "What is Ayushman Bharat?",
+  "How do I apply for NVSP Form 6 Voter ID?",
+  "What documents are needed for NSP Scholarship?",
+  "Am I eligible for PM-KISAN Samman Nidhi?",
+  "What is the status of my submitted application?",
 ];
 
-const mockResponses: Record<string, string> = {
-  "find schemes": "Based on your profile — OBC category, self-employed artisan, income below ₹2.5 LPA in Maharashtra — here are your top scheme matches:\n\n• PM Vishwakarma Yojana (94% match) — credit & skill support for traditional artisans\n• PMKVY 4.0 (88% match) — free skill certification and placement support\n• PM Awas Yojana Urban (81% match) — housing subsidy for EWS/LIG\n• Ayushman Bharat PM-JAY (72% match) — ₹5 lakh health coverage per family\n\nWould you like to start an eligibility check or application for any of these?",
-  "check my eligibility": "I'll run a quick preliminary check based on your saved profile:\n\n✓ Age (27 years) — eligible for all active schemes\n✓ Category (OBC) — qualifies for OBC-specific schemes and reservations\n✓ Income (₹1.85 LPA) — meets EWS/LIG income criteria\n✓ Employment (Self-employed artisan) — eligible for PM Vishwakarma\n⚠ Caste certificate needs re-upload for formal verification\n\nFor a full assessment report, go to the Eligibility page.",
-  "what documents": "For most welfare scheme applications, you will need:\n\n1. Aadhaar Card — identity & address proof ✓ (verified)\n2. Income Certificate — from Tehsildar/SDM ✓ (verified)\n3. Caste Certificate — for OBC schemes ⚠ (needs re-upload)\n4. Bank passbook or statement — for DBT\n5. Ration Card or Family ID — for household schemes\n\nFor PM Vishwakarma specifically, you will also need Aadhaar linked to your mobile for biometric verification at a CSC.",
-  "explain pm vishwakarma": "PM Vishwakarma Yojana is a central government scheme launched in September 2023, supporting traditional artisans and craftspeople.\n\nKey benefits:\n• Collateral-free credit: ₹1 lakh (first tranche), up to ₹3 lakh at 5% interest\n• Toolkit support: ₹15,000 grant for tools\n• Skill training: ₹500/day stipend during training\n• Recognition: PM Vishwakarma certificate and digital ID\n• Market linkage and digital transaction incentives\n\nYour profile shows a 94% match. Apply at your nearest Common Service Centre (CSC). The process requires Aadhaar biometric verification.",
-  "track": "To track your applications:\n\n1. Go to the Applications section from the sidebar\n2. Each application card shows its current status\n3. Click on any application to see the full timeline\n\nCurrently:\n• PM Vishwakarma — Under Review (ref: PMV/2024/MH/192847)\n• PMKVY 4.0 — Approved (training starts 20 Jan 2025)\n• PM Awas Yojana — Draft (incomplete)\n\nYou will receive notifications when your application status changes.",
-  "ayushman bharat": "Ayushman Bharat Pradhan Mantri Jan Arogya Yojana (PM-JAY) provides:\n\n• ₹5 lakh annual health coverage per family\n• Cashless treatment at 20,000+ empanelled hospitals\n• Covers 1,900+ medical procedures\n• Pre-existing conditions covered from day one\n• No cap on family size or age\n\nEligibility is primarily based on the SECC 2011 database. Check your eligibility at pmjay.gov.in or call helpline 14555. Your profile shows a 72% match — income and household data will be verified against the SECC database.",
-};
-
-function getResponse(input: string): string {
-  const lower = input.toLowerCase();
-  for (const [key, response] of Object.entries(mockResponses)) {
-    if (lower.includes(key)) return response;
-  }
-  return "I can help you find welfare schemes, check your eligibility, understand required documents, explain specific schemes, or guide you through the application process. Could you be more specific about what you need help with?";
-}
-
 export default function AssistantPage() {
+  const activeUser = getActiveUser();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 0,
       role: "assistant",
-      text: "Hello, Priya! I'm Sahayak's assistant. I can help you discover relevant welfare schemes, check your eligibility, understand required documents, or guide you through applications. How can I help you today?",
+      text: `Namaste ${activeUser.name}! I am your Sahayak AI Assistant powered by Qwen 3:8B & Gemini. I can assist you with your NVSP Voter ID, NSP Scholarship, and PM-KISAN welfare applications. How can I help you today?`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -52,44 +35,100 @@ export default function AssistantPage() {
 
   const send = async (text: string) => {
     if (!text.trim()) return;
-    setMessages((m) => [...m, { id: Date.now(), role: "user", text }]);
+    const userMsgId = Date.now();
+    setMessages((m) => [...m, { id: userMsgId, role: "user", text }]);
     setInput("");
     setThinking(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setMessages((m) => [...m, { id: Date.now() + 1, role: "assistant", text: getResponse(text) }]);
-    setThinking(false);
+
+    try {
+      const baseUrl = await getBackendBaseUrl();
+      const res = await fetch(`${baseUrl}/api/v1/ai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          user_id: activeUser.id,
+          context: {
+            name: activeUser.name,
+            state: activeUser.state,
+            category: activeUser.category,
+            role: activeUser.role,
+          },
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setMessages((m) => [
+          ...m,
+          { id: Date.now() + 1, role: "assistant", text: data.message || "I have processed your request." },
+        ]);
+      } else {
+        // Fallback response tailored to the 3 schemas
+        const fallbackText = getSmartFallback(text, activeUser.name);
+        setMessages((m) => [
+          ...m,
+          { id: Date.now() + 1, role: "assistant", text: fallbackText },
+        ]);
+      }
+    } catch {
+      const fallbackText = getSmartFallback(text, activeUser.name);
+      setMessages((m) => [
+        ...m,
+        { id: Date.now() + 1, role: "assistant", text: fallbackText },
+      ]);
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const getSmartFallback = (query: string, name: string): string => {
+    const q = query.toLowerCase();
+    if (q.includes("voter") || q.includes("nvsp") || q.includes("form 6")) {
+      return `For NVSP Form 6 Voter ID Registration, ${name}, you must be an Indian citizen who has reached 18 years of age. You will need your Aadhaar Card and 10th Board Marksheet (for age proof). Once verified, you will receive an official digital e-EPIC card and physical Voter ID.`;
+    }
+    if (q.includes("nsp") || q.includes("scholarship")) {
+      return `For the National Scholarship Portal (NSP) Post-Matric Higher Education scheme, you need to be enrolled in recognized undergraduate/B.Tech studies with an annual family income under Rs. 2.5 Lakhs. It provides 100% tuition reimbursement plus up to Rs. 50,000/year maintenance allowance.`;
+    }
+    if (q.includes("kisan") || q.includes("pm-kisan") || q.includes("farmer")) {
+      return `For PM-KISAN, small and marginal landholding farmer families receive Rs. 6,000 per year directly in 3 equal installments via Aadhaar-linked DBT. You will need your Aadhaar, Land Record (7/12 extract), and active bank passbook.`;
+    }
+    return `I can help you review requirements, check eligibility, or track applications for our 3 official schemas: NVSP Voter ID, NSP Scholarship, and PM-KISAN. What specific question do you have?`;
   };
 
   return (
     <DashboardLayout>
-      <div className="h-[calc(100vh-4rem)] flex flex-col max-w-3xl mx-auto">
+      <div className="flex flex-col h-[calc(100vh-4rem)] p-6 max-w-4xl mx-auto">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E4DFFA] bg-white shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#6D3FC8] flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="font-semibold text-[#1A1826]">Sahayak Assistant</h1>
-              <p className="text-xs text-[#71697E]">AI-powered scheme guidance · Demo responses</p>
-            </div>
+        <div className="mb-4">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EDE9FE] text-xs font-bold text-[#6D3FC8] mb-1">
+            <Brain className="w-3.5 h-3.5" /> Powered by Qwen 3:8B & Gemini
           </div>
+          <h1 className="font-serif text-2xl font-bold text-[#1A1826]">Sahayak AI Assistant</h1>
+          <p className="text-xs text-[#71697E]">Ask anything about your target welfare schemes, document checks, and live application status.</p>
         </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+        {/* Chat window */}
+        <div className="flex-1 overflow-y-auto space-y-4 bg-white rounded-2xl border border-[#E4DFFA] p-5 shadow-xs">
           {messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-              {msg.role === "assistant" && (
-                <div className="w-8 h-8 rounded-full bg-[#EDE9FE] flex items-center justify-center shrink-0 mr-3 mt-0.5">
-                  <Sparkles className="w-4 h-4 text-[#6D3FC8]" />
-                </div>
-              )}
+            <div
+              key={msg.id}
+              className={`flex items-start gap-3 ${msg.role === "user" ? "flex-row-reverse" : ""}`}
+            >
               <div
-                className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-line ${
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
                   msg.role === "user"
-                    ? "bg-[#6D3FC8] text-white rounded-br-sm"
-                    : "bg-white border border-[#E4DFFA] text-[#1A1826] rounded-bl-sm shadow-sm"
+                    ? "bg-[#6D3FC8] text-white"
+                    : "bg-[#EDE9FE] text-[#6D3FC8]"
+                }`}
+              >
+                {msg.role === "user" ? "You" : <Sparkles className="w-4 h-4 text-[#6D3FC8]" />}
+              </div>
+              <div
+                className={`max-w-[75%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
+                  msg.role === "user"
+                    ? "bg-[#6D3FC8] text-white rounded-tr-none"
+                    : "bg-[#F8F7FF] text-[#1A1826] border border-[#EDE9FE] rounded-tl-none whitespace-pre-line"
                 }`}
               >
                 {msg.text}
@@ -98,53 +137,48 @@ export default function AssistantPage() {
           ))}
 
           {thinking && (
-            <div className="flex justify-start">
-              <div className="w-8 h-8 rounded-full bg-[#EDE9FE] flex items-center justify-center shrink-0 mr-3">
-                <Sparkles className="w-4 h-4 text-[#6D3FC8]" />
-              </div>
-              <div className="bg-white border border-[#E4DFFA] rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1.5 shadow-sm">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="w-2 h-2 bg-[#C4B5FD] rounded-full animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
-                ))}
-              </div>
+            <div className="flex items-center gap-2 text-xs text-[#71697E] italic p-2">
+              <Loader2 className="w-4 h-4 text-[#6D3FC8] animate-spin" />
+              <span>Qwen 3:8B reasoning in progress...</span>
             </div>
           )}
           <div ref={endRef} />
         </div>
 
-        {/* Suggestions */}
-        {messages.length <= 1 && (
-          <div className="px-6 pb-3 flex flex-wrap gap-2">
-            {suggestions.map((s) => (
-              <button
-                key={s}
-                onClick={() => send(s)}
-                className="text-sm px-3.5 py-2 bg-white border border-[#E4DFFA] text-[#6D3FC8] rounded-xl hover:bg-[#EDE9FE] hover:border-[#C4B5FD] transition-colors"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Quick Suggestion Pills */}
+        <div className="flex gap-2 overflow-x-auto py-3">
+          {suggestions.map((s, idx) => (
+            <button
+              key={idx}
+              onClick={() => send(s)}
+              className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] hover:border-[#6D3FC8] text-[11px] font-medium text-[#71697E] hover:text-[#6D3FC8] shrink-0 transition-colors shadow-2xs"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
 
-        {/* Input */}
+        {/* Input Bar */}
         <form
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-          className="px-6 py-4 border-t border-[#E4DFFA] bg-white flex items-center gap-3 shrink-0"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
+          className="flex gap-2 pt-1"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about schemes, eligibility, documents..."
-            className="flex-1 px-4 py-2.5 text-sm bg-[#F6F5FF] border border-[#E4DFFA] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6D3FC8]/30 focus:border-[#6D3FC8] placeholder-[#71697E] text-[#1A1826]"
+            placeholder="Type your question about Voter ID, Scholarship, or PM-KISAN..."
+            className="flex-1 px-4 py-3 bg-white border border-[#DDD6FE] rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#6D3FC8]/30 focus:border-[#6D3FC8]"
           />
           <button
             type="submit"
             disabled={!input.trim() || thinking}
-            className="p-2.5 bg-[#6D3FC8] text-white rounded-xl hover:bg-[#5a33a8] disabled:opacity-40 transition-all"
+            className="px-5 py-3 bg-[#6D3FC8] text-white rounded-xl text-xs font-semibold hover:bg-[#5a33a8] disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-sm"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" /> Send
           </button>
         </form>
       </div>

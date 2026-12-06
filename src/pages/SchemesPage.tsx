@@ -5,8 +5,8 @@ import SchemeCard from "../components/schemes/SchemeCard";
 import { mockSchemes } from "../lib/mockData";
 import type { SchemeCategory } from "../types/scheme";
 
-const categories: SchemeCategory[] = ["Agriculture", "Education", "Health", "Housing", "Employment", "Women & Child", "Senior Citizens", "Disability", "SC/ST/OBC", "Financial Inclusion"];
-const tabs = ["Recommended", "All Schemes", "Saved"];
+const categories: string[] = ["Civic & Identity", "Education", "Agriculture"];
+const tabs = ["All Schemes", "Recommended"];
 
 export default function SchemesPage() {
   const [tab, setTab] = useState(0);
@@ -16,8 +16,7 @@ export default function SchemesPage() {
   const filtered = mockSchemes.filter((s) => {
     const matchQ = !query || s.name.toLowerCase().includes(query.toLowerCase()) || s.description.toLowerCase().includes(query.toLowerCase());
     const matchC = category === "All" || s.category === category;
-    const matchTab = tab === 2 ? false : tab === 0 ? (s.matchPercentage ?? 0) >= 70 : true;
-    return matchQ && matchC && matchTab;
+    return matchQ && matchC;
   });
 
   return (
@@ -25,8 +24,8 @@ export default function SchemesPage() {
       <div className="p-6 max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div>
-          <h1 className="font-serif text-3xl text-[#1A1826]">Find Welfare Schemes</h1>
-          <p className="text-sm text-[#71697E] mt-1">Browse and filter schemes from central and state governments · Demo data</p>
+          <h1 className="font-serif text-3xl text-[#1A1826] font-bold">Target Government Schemes</h1>
+          <p className="text-sm text-[#71697E] mt-1">Browse the 3 official welfare & civic schemes available for multi-agent auto-fill</p>
         </div>
 
         {/* Search */}

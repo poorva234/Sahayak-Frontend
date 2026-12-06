@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, AlertCircle, FileText, ChevronRight } from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import Badge from "../components/ui/Badge";
+import DynamicSchemeForm from "../components/schemes/DynamicSchemeForm";
 import { mockSchemes } from "../lib/mockData";
 import { matchColor } from "../lib/utils";
 
 export default function SchemeDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [showApplyModal, setShowApplyModal] = useState(false);
   const scheme = mockSchemes.find((s) => s.id === id);
 
   if (!scheme) {
@@ -60,8 +63,8 @@ export default function SchemeDetailPage() {
               Check My Eligibility
             </button>
             <button
-              onClick={() => navigate("/applications")}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#6D3FC8] text-white rounded-xl text-sm font-medium hover:bg-[#5a33a8] transition-colors"
+              onClick={() => setShowApplyModal(true)}
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#6D3FC8] text-white rounded-xl text-sm font-medium hover:bg-[#5a33a8] transition-colors shadow-md shadow-[#6D3FC8]/20"
             >
               Start Application <ChevronRight className="w-4 h-4" />
             </button>
@@ -141,6 +144,19 @@ export default function SchemeDetailPage() {
           <h2 className="text-sm font-semibold text-[#1A1826] mb-2">Important Information</h2>
           <p className="text-sm text-[#71697E] leading-relaxed">{scheme.importantInfo}</p>
         </div>
+
+        {/* 100% Agent Auto-Filled Dynamic Application Modal */}
+        {showApplyModal && (
+          <DynamicSchemeForm
+            schemeId={scheme.id}
+            schemeName={scheme.name}
+            userId="user_teenage_student"
+            onClose={() => setShowApplyModal(false)}
+            onSubmitted={() => {
+              navigate("/applications");
+            }}
+          />
+        )}
       </div>
     </DashboardLayout>
   );

@@ -17,6 +17,7 @@ export interface CitizenDocument {
   status: DocumentStatus;
   fileSize: string;
   fileType: "PDF" | "JPG" | "PNG";
+  issuer?: string;
   extractedFields?: ExtractedField[];
 }
 

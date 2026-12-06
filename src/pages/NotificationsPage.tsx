@@ -1,17 +1,48 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Check, ChevronRight } from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
-import { mockNotifications } from "../lib/mockData";
 import { timeAgo } from "../lib/utils";
-import type { NotificationCategory } from "../types/notification";
+import { getBackendBaseUrl, getActiveUser } from "../lib/api";
+import type { Notification, NotificationCategory } from "../types/notification";
 
 const categories = ["All", "Applications", "Documents", "Schemes", "System"] as const;
 
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<string>("All");
-  const [notifs, setNotifs] = useState(mockNotifications);
+  const [notifs, setNotifs] = useState<Notification[]>([]);
+  const activeUser = getActiveUser();
+
+  useEffect(() => {
+    async function loadNotifs() {
+      try {
+        const baseUrl = await getBackendBaseUrl();
+        const res = await fetch(`${baseUrl}/api/v1/sahayak/applications/user/${activeUser.id}`);
+        if (res.ok) {
+          const liveApps = await res.json();
+          if (Array.isArray(liveApps)) {
+            const mappedNotifs: Notification[] = liveApps
+              .filter((a: any) => a.notification)
+              .map((a: any, idx: number) => ({
+                id: `notif-${a.application_id || idx}`,
+                title: a.notification.title || "Application Update",
+                message: a.notification.message || `Application for ${a.scheme_name} updated.`,
+                category: "Applications" as NotificationCategory,
+                isRead: a.notification.status === "read",
+                timestamp: a.notification.timestamp || a.last_updated || new Date().toISOString(),
+                actionLabel: "View Application",
+                actionPath: `/applications`,
+              }));
+            setNotifs(mappedNotifs);
+          }
+        }
+      } catch (err) {
+        console.warn("Could not load notifications:", err);
+      }
+    }
+    loadNotifs();
+  }, [activeUser.id]);
 
   const markRead = (id: string) =>
     setNotifs((n) => n.map((item) => (item.id === id ? { ...item, isRead: true } : item)));

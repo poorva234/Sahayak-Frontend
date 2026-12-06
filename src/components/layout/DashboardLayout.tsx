@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Search, Menu, ChevronDown } from "lucide-react";
 import Sidebar from "./Sidebar";
+import { getActiveUser, setActiveUser, PRESET_USERS } from "../../lib/api";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -10,6 +11,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navigate = useNavigate();
+  const activeUser = getActiveUser();
 
   return (
     <div className="h-screen flex overflow-hidden bg-[#F6F5FF]">
@@ -37,7 +39,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             />
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-3 ml-auto">
             {/* Notification bell */}
             <button
               onClick={() => navigate("/notifications")}
@@ -47,17 +49,44 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#6D3FC8] rounded-full" />
             </button>
 
-            {/* User */}
-            <button className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-lg hover:bg-[#F2EFFB] transition-colors">
-              <div className="w-8 h-8 rounded-full bg-[#EDE9FE] flex items-center justify-center text-[#6D3FC8] text-sm font-semibold">
-                P
+            {/* Persona Switcher Dropdown */}
+            <div className="relative group">
+              <button className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg hover:bg-[#F2EFFB] border border-transparent hover:border-[#DDD6FE] transition-colors">
+                <div className="w-8 h-8 rounded-full bg-[#EDE9FE] flex items-center justify-center text-base shadow-sm">
+                  {activeUser.avatar || "👤"}
+                </div>
+                <div className="text-left hidden sm:block">
+                  <p className="text-xs font-semibold text-[#1A1826] leading-tight">{activeUser.name}</p>
+                  <p className="text-[10px] text-[#71697E] leading-tight truncate max-w-[120px]">{activeUser.role}</p>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-[#71697E]" />
+              </button>
+
+              {/* Dropdown Menu */}
+              <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-[#DDD6FE] rounded-xl shadow-xl py-2 hidden group-hover:block z-50">
+                <div className="px-3 py-1.5 text-[10px] font-bold text-[#71697E] uppercase tracking-wider border-b border-[#F2EFFB]">
+                  Switch Test Persona
+                </div>
+                {PRESET_USERS.map((u) => (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      setActiveUser(u);
+                      window.location.reload();
+                    }}
+                    className={`w-full px-3 py-2 text-left flex items-center gap-2.5 text-xs hover:bg-[#F6F5FF] transition-colors ${
+                      activeUser.id === u.id ? "bg-[#EDE9FE]/50 font-bold text-[#6D3FC8]" : "text-[#1A1826]"
+                    }`}
+                  >
+                    <span className="text-base">{u.avatar}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="truncate font-semibold">{u.name}</p>
+                      <p className="text-[10px] text-[#71697E] truncate">{u.role}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
-              <div className="text-left hidden sm:block">
-                <p className="text-xs font-medium text-[#1A1826] leading-tight">Priya Sharma</p>
-                <p className="text-xs text-[#71697E] leading-tight">Citizen</p>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-[#71697E]" />
-            </button>
+            </div>
           </div>
         </header>
 

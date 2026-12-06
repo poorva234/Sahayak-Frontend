@@ -37,13 +37,26 @@ export default function Sidebar({ collapsed = false }: SidebarProps) {
         collapsed ? "w-16" : "w-60"
       }`}
     >
-      {/* Logo */}
-      <div className="h-16 flex items-center gap-2.5 px-4 border-b border-[#E4DFFA] shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-[#6D3FC8] flex items-center justify-center shrink-0">
+      {/* Logo -> Click to go back to Home */}
+      <NavLink
+        to="/"
+        className="h-16 flex items-center gap-2.5 px-4 border-b border-[#E4DFFA] shrink-0 hover:bg-[#F6F5FF] transition-colors cursor-pointer group"
+        title="Go to Home"
+      >
+        <div className="w-8 h-8 rounded-lg bg-[#6D3FC8] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
           <Sparkles className="w-4 h-4 text-white" />
         </div>
-        {!collapsed && <span className="font-semibold text-[#1A1826] tracking-tight">Sahayak</span>}
-      </div>
+        {!collapsed && (
+          <div className="flex flex-col leading-tight">
+            <span className="font-bold text-[#1A1826] tracking-tight group-hover:text-[#6D3FC8] transition-colors">
+              Sahayak AI
+            </span>
+            <span className="text-[9px] text-[#71697E] font-medium uppercase tracking-wider">
+              Govt Portal
+            </span>
+          </div>
+        )}
+      </NavLink>
 
       {/* Nav */}
       <nav className="flex-1 py-4 overflow-y-auto">
